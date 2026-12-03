@@ -2570,16 +2570,35 @@ def render_ashare_tab() -> None:
     m, bm = bt["metrics"], bt["bh_metrics"]
     st.markdown('<div class="section-header">📈 主信号回测（中证2000 收盘&gt;MA20，2014 至今，次日开盘成交，单边 10bp）</div>',
                 unsafe_allow_html=True)
+    # 半仓 = 每天收益正好是全仓策略的一半（成本也减半）
+    rh = bt["equity"].pct_change().fillna(0) * 0.5
+    eqh = (1 + rh).cumprod()
+    mdd = lambda e: float((e / e.cummax() - 1).min() * 100)
+    yrs = len(rh) / 244
     cs = st.columns(6, gap="small")
     for c, (lb, val, sb, col) in zip(cs, [
-        ("年化", f'{m["cagr_pct"]:.1f}%', f'持有 {bm["cagr_pct"]:.1f}%', "green"),
-        ("夏普", f'{m["sharpe"]:.2f}', f'持有 {bm["sharpe"]:.2f}', "white"),
-        ("最大回撤", f'{m["max_drawdown_pct"]:.1f}%', f'持有 {bm["max_drawdown_pct"]:.1f}%', "red"),
+        ("年化", f'{m["cagr_pct"]:.1f}%', f'持有 {bm["cagr_pct"]:.1f}% · 半仓 {(eqh.iloc[-1] ** (1 / yrs) - 1) * 100:.1f}%', "green"),
+        ("夏普", f'{m["sharpe"]:.2f}', f'持有 {bm["sharpe"]:.2f} · 半仓相同', "white"),
+        ("最大回撤", f'{m["max_drawdown_pct"]:.1f}%', f'持有 {bm["max_drawdown_pct"]:.1f}% · <b>半仓 {mdd(eqh):.1f}%</b>', "red"),
         ("胜率", f'{m["win_rate"]:.0f}%', "少数大赢家贡献收益", "white"),
         ("交易数", f'{m["n_trades"]}', "", "white"),
         ("持仓时间", f'{m["exposure_pct"]:.0f}%', "", "white"),
     ]):
         c.markdown(_metric(lb, val, sb, col), unsafe_allow_html=True)
+    rf = bt["equity"].pct_change().fillna(0)
+    rb = bt["bh_equity"].pct_change().fillna(0)
+    rows = []
+    for x in bt["segments"]:
+        a, b = x["period"].split("–")
+        e_h, e_b = (1 + rh[a:b]).cumprod(), (1 + rb[a:b]).cumprod()
+        y = len(e_b) / 244
+        rows.append({"区间": x["period"] + ("（回算）" if a < "2023" else ""), "年化%": x["cagr_pct"],
+                     "持有年化%": (e_b.iloc[-1] ** (1 / y) - 1) * 100, "夏普": x["sharpe"], "持有夏普": x["bh_sharpe"],
+                     "最大回撤%": x["max_drawdown_pct"], "持有回撤%": x["bh_mdd"], "半仓回撤%": mdd(e_h)})
+    st.dataframe(pd.DataFrame(rows).round(2), hide_index=True, use_container_width=True)
+    st.caption("分段看：超额几乎全来自 2014–2017（指数为中证事后回算，当时不可交易）；2018 年后夏普与持有相当，"
+               "稳定的作用只剩回撤约减半。用 563300 ETF 实盘价格回测（2023-09 起）：策略年化 5.1% / 回撤 −20.9%，持有 6.8% / −36.5%。"
+               f"回撤靠择时叠加压不下来（波动控仓、叠加沪深300 HMM 都已检验否决），只能靠仓位：半仓跟随最大回撤 {mdd(eqh):.1f}%，夏普不变。")
     eq, bh = bt["equity"], bt["bh_equity"]
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.7, 0.3], vertical_spacing=0.03)
     fig.add_trace(go.Scatter(x=eq.index, y=eq.values, name="MA20 趋势", line=dict(color="#ffd740", width=2)), row=1, col=1)
@@ -2594,9 +2613,6 @@ def render_ashare_tab() -> None:
     fig.update_xaxes(gridcolor=_gc())
     fig.update_layout(legend=dict(xanchor="right", x=1))
     st.plotly_chart(fig, use_container_width=True)
-    seg = pd.DataFrame(bt["segments"])[["period", "cagr_pct", "sharpe", "max_drawdown_pct", "bh_sharpe", "bh_mdd"]]
-    seg.columns = ["区间", "年化%", "夏普", "最大回撤%", "持有夏普", "持有回撤%"]
-    st.dataframe(seg.round(2), hide_index=True, use_container_width=True)
     st.caption("中证2000 指数 2023 年 8 月发布，之前为中证回算数据；对应 ETF（563300 等）2023 年后才可交易。"
                f'历史数据算至 {hist["csi2000"].index[-1].date()}。')
 
