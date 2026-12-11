@@ -2366,6 +2366,36 @@ def render_swing_tab() -> None:
     fig.update_xaxes(gridcolor=_gc())
     st.plotly_chart(fig, use_container_width=True)
 
+    st.markdown("""<div class="glass-card" style="padding:14px 18px;font-size:0.8rem;color:#94a3b8;line-height:1.75;border-left:3px solid #ffd740">
+        <b style="color:#ffd740">⚠ 上面的数字偏乐观：16 只标的是事后挑的</b><br>
+        PLTR、HOOD、MU、NVDA 等都是事后才知道的强势股。同样规则换到<b style="color:#e2e8f0">另外 50 只没参与设计的股票/ETF</b>
+        （JPM、XOM、KO、WMT、CSCO、QQQ、XLF…）：年化 <b style="color:#e2e8f0">9.8%</b>、夏普 <b style="color:#e2e8f0">0.81</b>、
+        最大回撤 −20.6%、每笔 <b style="color:#e2e8f0">+0.23%</b>（这里是 +0.71%）——低于这 50 只等权持有（夏普 0.94），只略好于 SPY 持有（0.73，回撤 −34%）。<br>
+        <b style="color:#e2e8f0">现实预期</b>：年化 ~10%、夏普 ~0.8、回撤 ~−20%。参数本身不敏感（见下表），但每笔边际薄，<b>成本单边 20bp 时夏普降到 0.68</b>。
+    </div>""", unsafe_allow_html=True)
+    with st.expander("稳健性检验明细（2026-12-11，2010 至今）"):
+        rb = pd.DataFrame([
+            ("现行参数（连跌3 / 持有5 / SMA200 / 5槽）", 15.4, 1.15, -17.1, 0.71),
+            ("连跌 2 天", 15.9, 0.86, -24.2, 0.43),
+            ("连跌 4 天", 9.1, 1.04, -10.0, 0.95),
+            ("最长持有 3 天", 10.6, 0.90, -16.0, 0.46),
+            ("最长持有 10 天", 16.4, 1.17, -16.2, 0.80),
+            ("SMA100", 14.2, 1.17, -13.1, 0.73),
+            ("SMA150", 16.6, 1.28, -14.1, 0.79),
+            ("SMA250", 14.2, 1.04, -18.1, 0.65),
+            ("不用均线过滤", 17.7, 1.01, -27.2, 0.58),
+            ("离场改为 收盘>前收", 10.4, 0.97, -13.7, 0.44),
+            ("单边成本 10bp", 13.0, 0.99, -17.3, 0.61),
+            ("单边成本 20bp", 8.4, 0.68, -17.8, 0.41),
+            ("去掉 PLTR/HOOD/SOXL/MU", 12.5, 1.12, -13.1, 0.64),
+            ("去掉 SOXL", 14.8, 1.19, -13.7, 0.69),
+            ("换成另外 50 只（未参与设计）", 9.8, 0.81, -20.6, 0.23),
+            ("另外 50 只 · 不用均线过滤", 10.3, 0.70, -25.6, 0.21),
+        ], columns=["设定", "年化%", "夏普", "最大回撤%", "每笔%"])
+        st.dataframe(rb, hide_index=True, use_container_width=True)
+        st.caption("参照：16 只等权持有 夏普 1.00 / 回撤 −50%；另外 50 只等权持有 夏普 0.94 / 回撤 −34%；SPY 持有 夏普 0.73 / 回撤 −34%。"
+                   "结论：参数一改就崩的情况没有（夏普 0.9–1.3 区间平滑），过拟合主要来自选股池；SMA200 过滤对控回撤有效。")
+
     c1, c2 = st.columns([1, 1.4], gap="medium")
     with c1:
         st.markdown('<div class="section-header">分段检验</div>', unsafe_allow_html=True)
